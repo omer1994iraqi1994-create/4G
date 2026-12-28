@@ -291,9 +291,38 @@ fun SettingsScreen(
                         StatusBadge(strings.voLteStatusText(st), fg, bg)
                     }
                     if (vo != null) {
+                        val (reachFg, reachBg) = voLteColors(vo.incomingCallsReachableStatus)
+                        StatusBadge(
+                            text = "${strings.incomingCallsLabel}: ${strings.callReachabilityText(vo.incomingCallsReachableStatus)}",
+                            color = reachFg,
+                            containerColor = reachBg
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                strings.phoneCheckLabel to vo.deviceVoLteStatus,
+                                strings.simCheckLabel to vo.simVoLteStatus,
+                                strings.carrierCheckLabel to vo.carrierVoLteStatus
+                            ).forEach { (label, factorStatus) ->
+                                val (ffg, fbg) = voLteColors(factorStatus)
+                                StatusBadge(
+                                    text = "$label: ${strings.shortCheckText(factorStatus)}",
+                                    color = ffg,
+                                    containerColor = fbg,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                         Text(
                             text = if (isArabic) vo.explanationAr else vo.explanationEn,
                             style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = if (isArabic) vo.dataDuringCallAr else vo.dataDuringCallEn,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     OutlinedButton(

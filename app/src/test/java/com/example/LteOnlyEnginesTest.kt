@@ -91,33 +91,106 @@ class LteOnlyEnginesTest {
     }
 
     @Test
-    fun `VoLTE safety warns unless IMS registration is confirmed active`() {
+    fun `VoLTE safety checks phone SIM carrier independently and never falsely marks calls reachable`() {
         val sim = SimSlotInfo(
             slotIndex = 0, subscriptionId = 1, displayName = "SIM 1",
             carrierName = "Asiacell", mcc = "418", mnc = "05",
-            isDefaultData = true, isDefaultVoice = true
+            isDefaultData = true, isDefaultVoice = true,
+            voLteStatus = VerificationStatus.SUPPORTED_UNVERIFIED
         )
 
+        // Restricted IMS -> NOT confirmed reachable, recommends LTE_GSM_WCDMA on GSM phones
         val restricted = VoiceCallProtectionEngine.assess(
-            DeviceSnapshot(hasPhoneStatePermission = true, imsRegistered = null, volTeConfigSupported = true),
+            DeviceSnapshot(
+                hasTelephonyHardware = true, isVoiceCapable = true,
+                hasPhoneStatePermission = true, simReady = true,
+                phoneRadioFamily = RadioFamily.GSM,
+                imsRegistered = null, volTeConfigSupported = true, sdkInt = 34
+            ),
             sim
         )
-        assertEquals(VerificationStatus.SUPPORTED_UNVERIFIED, restricted.status)
+        assertEquals(VerificationStatus.VERIFIED_ACTIVE, restricted.deviceVoLteStatus)
+        assertEquals(VerificationStatus.SUPPORTED_UNVERIFIED, restricted.simVoLteStatus)
+        assertEquals(VerificationStatus.SYSTEM_RESTRICTED, restricted.carrierVoLteStatus)
+        assertEquals(VerificationStatus.SYSTEM_RESTRICTED, restricted.incomingCallsReachableStatus)
+        assertFalse(restricted.canSafelyUseLteOnly)
         assertTrue(restricted.isCallRiskyOnLteOnly)
+        assertEquals(NetworkModeId.LTE_GSM_WCDMA, restricted.recommendedModeId)
 
+        // Inactive IMS -> NOT reachable on LTE ONLY
         val inactive = VoiceCallProtectionEngine.assess(
-            DeviceSnapshot(hasPhoneStatePermission = true, imsRegistered = false, volTeConfigSupported = true),
+            DeviceSnapshot(
+                hasTelephonyHardware = true, isVoiceCapable = true,
+                hasPhoneStatePermission = true, simReady = true,
+                phoneRadioFamily = RadioFamily.GSM,
+                imsRegistered = false, volTeConfigSupported = true, sdkInt = 34
+            ),
             sim
         )
-        assertEquals(VerificationStatus.VERIFIED_INACTIVE, inactive.status)
-        assertTrue(inactive.isCallRiskyOnLteOnly)
+        assertEquals(VerificationStatus.VERIFIED_INACTIVE, inactive.incomingCallsReachableStatus)
+        assertFalse(inactive.canSafelyUseLteOnly)
+        assertEquals(NetworkModeId.LTE_GSM_WCDMA, inactive.recommendedModeId)
 
-        val confirmed = VoiceCallProtectionEngine.assess(
-            DeviceSnapshot(hasPhoneStatePermission = true, imsRegistered = true, volTeConfigSupported = true),
+        // Absent SIM -> NOT reachable
+        val noSim = VoiceCallProtectionEngine.assess(
+            DeviceSnapshot(
+                hasTelephonyHardware = true, isVoiceCapable = true,
+                hasPhoneStatePermission = true, simReady = false,
+                phoneRadioFamily = RadioFamily.GSM,
+                imsRegistered = true, volTeConfigSupported = true, sdkInt = 34
+            ),
+            null
+        )
+        assertEquals(VerificationStatus.VERIFIED_INACTIVE, noSim.simVoLteStatus)
+        assertEquals(VerificationStatus.VERIFIED_INACTIVE, noSim.incomingCallsReachableStatus)
+        assertFalse(noSim.canSafelyUseLteOnly)
+
+        // Airplane mode -> NOT reachable
+        val airplane = VoiceCallProtectionEngine.assess(
+            DeviceSnapshot(
+                hasTelephonyHardware = true, isVoiceCapable = true,
+                hasPhoneStatePermission = true, simReady = true,
+                isAirplaneModeOn = true, phoneRadioFamily = RadioFamily.GSM,
+                imsRegistered = true, volTeConfigSupported = true, sdkInt = 34
+            ),
             sim
         )
-        assertEquals(VerificationStatus.VERIFIED_ACTIVE, confirmed.status)
+        assertEquals(VerificationStatus.VERIFIED_INACTIVE, airplane.incomingCallsReachableStatus)
+        assertFalse(airplane.canSafelyUseLteOnly)
+
+        // Non-voice tablet -> UNSUPPORTED
+        val tablet = VoiceCallProtectionEngine.assess(
+            DeviceSnapshot(
+                hasTelephonyHardware = false, isVoiceCapable = false,
+                hasPhoneStatePermission = true, simReady = false,
+                phoneRadioFamily = RadioFamily.NONE
+            ),
+            null
+        )
+        assertEquals(VerificationStatus.UNSUPPORTED, tablet.incomingCallsReachableStatus)
+        assertFalse(tablet.canSafelyUseLteOnly)
+
+        // All three factors confirmed active -> VERIFIED_ACTIVE & safe for LTE ONLY with 4G data continuity!
+        val confirmedSim = sim.copy(voLteStatus = VerificationStatus.VERIFIED_ACTIVE)
+        val confirmed = VoiceCallProtectionEngine.assess(
+            DeviceSnapshot(
+                hasTelephonyHardware = true, isVoiceCapable = true,
+                hasPhoneStatePermission = true, simReady = true,
+                phoneRadioFamily = RadioFamily.GSM,
+                imsRegistered = true, volTeConfigSupported = true,
+                carrierVolTeConfigEnabled = true, sdkInt = 34
+            ),
+            confirmedSim
+        )
+        assertEquals(VerificationStatus.VERIFIED_ACTIVE, confirmed.deviceVoLteStatus)
+        assertEquals(VerificationStatus.VERIFIED_ACTIVE, confirmed.simVoLteStatus)
+        assertEquals(VerificationStatus.VERIFIED_ACTIVE, confirmed.carrierVoLteStatus)
+        assertEquals(VerificationStatus.VERIFIED_ACTIVE, confirmed.incomingCallsReachableStatus)
+        assertTrue(confirmed.canSafelyUseLteOnly)
         assertFalse(confirmed.isCallRiskyOnLteOnly)
+        assertEquals(NetworkModeId.LTE_ONLY, confirmed.recommendedModeId)
+        assertTrue(confirmed.dataDuringCallEn.contains("4G internet stays active"))
+        assertTrue(confirmed.dataDuringCallAr.contains("4G"))
     }
 
     @Test

@@ -86,8 +86,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun pickSafeModeInstead(context: Context) {
+        val safeMode = _uiState.value.voLteSafety?.recommendedModeId
+            ?.takeUnless { it == NetworkModeId.LTE_ONLY }
+            ?: NetworkModeId.LTE_GSM_WCDMA
         _uiState.update { it.copy(pendingVoLteConfirmMode = null) }
-        executeOpenMode(context, NetworkModeId.LTE_WCDMA, preferDirectRadioInfo = true)
+        executeOpenMode(context, safeMode, preferDirectRadioInfo = true)
+    }
+
+    fun openRecommendedSafeMode(context: Context) {
+        val safeMode = _uiState.value.voLteSafety?.recommendedModeId ?: NetworkModeId.LTE_GSM_WCDMA
+        executeOpenMode(context, safeMode, preferDirectRadioInfo = true)
     }
 
     fun dismissVoLteWarning() {

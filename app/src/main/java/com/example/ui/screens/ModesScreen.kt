@@ -128,8 +128,10 @@ fun ModesScreen(
             }
 
             items(supported, key = { it.id.name }) { mode ->
+                val isRecommended = state.voLteSafety?.recommendedModeId == mode.id
                 SupportedModeCard(
                     mode = mode,
+                    isRecommended = isRecommended,
                     strings = strings,
                     isArabic = isArabic,
                     onClick = { onModeClick(mode.id) }
@@ -188,6 +190,7 @@ fun ModesScreen(
 @Composable
 private fun SupportedModeCard(
     mode: NetworkModeOption,
+    isRecommended: Boolean,
     strings: AppStrings,
     isArabic: Boolean,
     onClick: () -> Unit
@@ -195,6 +198,7 @@ private fun SupportedModeCard(
     val brand = LteThemeTokens.brand
     val isLteOnly = mode.id == NetworkModeId.LTE_ONLY
     val accent = when {
+        isRecommended && !isLteOnly -> brand.success
         isLteOnly -> brand.greenTop
         mode.id == NetworkModeId.AUTOMATIC -> brand.info
         else -> MaterialTheme.colorScheme.primary
@@ -205,7 +209,7 @@ private fun SupportedModeCard(
         else -> Icons.Rounded.CellTower
     }
 
-    AppCard(borderColor = accent.copy(alpha = if (isLteOnly) 0.55f else 0.25f)) {
+    AppCard(borderColor = accent.copy(alpha = if (isRecommended || isLteOnly) 0.6f else 0.25f)) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -228,9 +232,21 @@ private fun SupportedModeCard(
                     )
                 }
                 StatusBadge(
-                    text = if (mode.requiresVoLteForCalls) strings.requiresVoLteBadge else strings.callSafeBadge,
-                    color = if (mode.requiresVoLteForCalls) brand.warning else brand.success,
-                    containerColor = if (mode.requiresVoLteForCalls) brand.warningContainer else brand.successContainer
+                    text = when {
+                        isRecommended -> strings.recommendedBadge
+                        mode.requiresVoLteForCalls -> strings.requiresVoLteBadge
+                        else -> strings.callSafeBadge
+                    },
+                    color = when {
+                        isRecommended -> brand.success
+                        mode.requiresVoLteForCalls -> brand.warning
+                        else -> brand.info
+                    },
+                    containerColor = when {
+                        isRecommended -> brand.successContainer
+                        mode.requiresVoLteForCalls -> brand.warningContainer
+                        else -> brand.infoContainer
+                    }
                 )
             }
 

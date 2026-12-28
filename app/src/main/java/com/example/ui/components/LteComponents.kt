@@ -337,7 +337,198 @@ fun voLteColors(status: VerificationStatus): Pair<Color, Color> {
 }
 
 @Composable
+fun CallProtectionCard(
+    voLte: com.example.domain.model.VoLteSafetyStatus,
+    strings: AppStrings,
+    onOpenSafeMode: () -> Unit,
+    onOpenVoLteSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val brand = LteThemeTokens.brand
+    val isArabic = strings.isArabic
+    val (reachFg, reachBg) = voLteColors(voLte.incomingCallsReachableStatus)
+
+    AppCard(
+        modifier = modifier.testTag("call_protection_card"),
+        borderColor = reachFg.copy(alpha = 0.45f)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PhoneInTalk,
+                        contentDescription = strings.callProtectionTitle,
+                        tint = reachFg,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = strings.callProtectionTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Honest Incoming Call Reachability Status
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = reachBg.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, reachFg.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.incomingCallsLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = strings.callReachabilityText(voLte.incomingCallsReachableStatus),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = reachFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // 3-Factor VoLTE Verification Strip: Phone • SIM • Carrier
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FactorCheckTile(strings.phoneCheckLabel, voLte.deviceVoLteStatus, strings, Modifier.weight(1f))
+                FactorCheckTile(strings.simCheckLabel, voLte.simVoLteStatus, strings, Modifier.weight(1f))
+                FactorCheckTile(strings.carrierCheckLabel, voLte.carrierVoLteStatus, strings, Modifier.weight(1f))
+            }
+
+            Text(
+                text = if (isArabic) voLte.explanationAr else voLte.explanationEn,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            // 4G Data during incoming call note
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = strings.dataDuringCallLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (isArabic) voLte.dataDuringCallAr else voLte.dataDuringCallEn,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Recommended compatible mode action
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onOpenSafeMode,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("open_recommended_safe_mode_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (voLte.canSafelyUseLteOnly) brand.greenBottom else MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = "${voLte.recommendedModeId.systemMenuLabel}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenVoLteSettings,
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("card_open_volte_settings"),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(strings.openVoLteSettingsLabel, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FactorCheckTile(
+    label: String,
+    status: VerificationStatus,
+    strings: AppStrings,
+    modifier: Modifier = Modifier
+) {
+    val (fg, bg) = voLteColors(status)
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = bg.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = strings.shortCheckText(status),
+                style = MaterialTheme.typography.labelLarge,
+                color = fg,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 fun VoLteSafetyDialog(
+    voLte: com.example.domain.model.VoLteSafetyStatus?,
     strings: AppStrings,
     onContinue: () -> Unit,
     onChooseSafeMode: () -> Unit,
@@ -345,6 +536,9 @@ fun VoLteSafetyDialog(
     onDismiss: () -> Unit
 ) {
     val brand = LteThemeTokens.brand
+    val safeLabel = voLte?.recommendedModeId?.takeUnless { it == com.example.domain.model.NetworkModeId.LTE_ONLY }?.systemMenuLabel
+        ?: "LTE/GSM/WCDMA"
+
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -368,15 +562,29 @@ fun VoLteSafetyDialog(
                     text = strings.voLteWarningBody,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                OutlinedButton(
+                if (voLte != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FactorCheckTile(strings.phoneCheckLabel, voLte.deviceVoLteStatus, strings, Modifier.weight(1f))
+                        FactorCheckTile(strings.simCheckLabel, voLte.simVoLteStatus, strings, Modifier.weight(1f))
+                        FactorCheckTile(strings.carrierCheckLabel, voLte.carrierVoLteStatus, strings, Modifier.weight(1f))
+                    }
+                }
+                Button(
                     onClick = onChooseSafeMode,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                         .testTag("dialog_choose_safe_mode"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(strings.chooseSafeMode)
+                    Text("${strings.chooseSafeMode} ($safeLabel)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
                     onClick = onOpenVoLteSettings,
@@ -388,23 +596,18 @@ fun VoLteSafetyDialog(
                 ) {
                     Icon(Icons.Rounded.PhoneInTalk, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(strings.openSimVoLte)
+                    Text(strings.openSimVoLte, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = onContinue,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = brand.greenBottom,
-                    contentColor = Color.White
-                ),
                 modifier = Modifier
                     .height(48.dp)
-                    .testTag("dialog_continue_lte_only"),
-                shape = RoundedCornerShape(12.dp)
+                    .testTag("dialog_continue_lte_only")
             ) {
-                Text(strings.continueToSettings)
+                Text(strings.continueToSettings, color = brand.warning)
             }
         },
         dismissButton = {

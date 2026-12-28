@@ -41,6 +41,25 @@ class RealTelephonyMonitor(private val context: Context) {
         }.getOrDefault(false)
 
         val tm = telephonyManager
+        val isVoiceCapable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            runCatching { tm?.isVoiceCapable ?: hasTelephony }.getOrDefault(hasTelephony)
+        } else {
+            hasTelephony
+        }
+        val simReady: Boolean? = runCatching {
+            when (tm?.simState) {
+                TelephonyManager.SIM_STATE_READY -> true
+                TelephonyManager.SIM_STATE_ABSENT,
+                TelephonyManager.SIM_STATE_PIN_REQUIRED,
+                TelephonyManager.SIM_STATE_PUK_REQUIRED,
+                TelephonyManager.SIM_STATE_NETWORK_LOCKED,
+                TelephonyManager.SIM_STATE_PERM_DISABLED,
+                TelephonyManager.SIM_STATE_CARD_IO_ERROR,
+                TelephonyManager.SIM_STATE_CARD_RESTRICTED -> false
+                else -> null
+            }
+        }.getOrNull()
+
         val phoneRadio = mapPhoneType(
             runCatching { tm?.phoneType ?: TelephonyManager.PHONE_TYPE_NONE }.getOrDefault(TelephonyManager.PHONE_TYPE_NONE),
             hasCdmaFeature
@@ -81,7 +100,9 @@ class RealTelephonyMonitor(private val context: Context) {
 
         return DeviceSnapshot(
             hasTelephonyHardware = hasTelephony,
+            isVoiceCapable = isVoiceCapable,
             hasPhoneStatePermission = hasPhoneState,
+            simReady = simReady,
             sims = sims,
             defaultDataSubId = defaultDataSubId,
             defaultVoiceSubId = defaultVoiceSubId,
@@ -93,6 +114,7 @@ class RealTelephonyMonitor(private val context: Context) {
             mnc = mnc,
             imsRegistered = readImsRegisteredSafely(tm),
             volTeConfigSupported = readVoLteSupportedFlagSafely(tm),
+            carrierVolTeConfigEnabled = readCarrierVoLteConfigSafely(defaultVoiceSubId ?: defaultDataSubId),
             currentNetworkLabel = currentLabel,
             radioInfoResolvable = SystemSettingsLauncher.isRadioInfoResolvable(appContext),
             manufacturer = Build.MANUFACTURER.orEmpty(),
@@ -188,6 +210,29 @@ class RealTelephonyMonitor(private val context: Context) {
         if (tm == null) return null
         return runCatching {
             tm.javaClass.getMethod("isVolteAvailable").invoke(tm) as? Boolean
+        }.getOrNull()
+    }
+
+    /**
+     * Reads CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL only if OS permits read-only access.
+     * Returns null when restricted (never assumes true!).
+     */
+    @SuppressLint("MissingPermission")
+    private fun readCarrierVoLteConfigSafely(subId: Int?): Boolean? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
+        return runCatching {
+            val ccm = appContext.getSystemService(Context.CARRIER_CONFIG_SERVICE) as? android.telephony.CarrierConfigManager
+                ?: return@runCatching null
+            val bundle = if (subId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                ccm.getConfigForSubId(subId)
+            } else {
+                ccm.config
+            } ?: return@runCatching null
+            if (bundle.containsKey(android.telephony.CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL)) {
+                bundle.getBoolean(android.telephony.CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL)
+            } else {
+                null
+            }
         }.getOrNull()
     }
 

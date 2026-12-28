@@ -82,12 +82,20 @@ data class CarrierProfile(
 
 data class VoLteSafetyStatus(
     val status: VerificationStatus,
+    val deviceVoLteStatus: VerificationStatus,
+    val simVoLteStatus: VerificationStatus,
+    val carrierVoLteStatus: VerificationStatus,
+    val incomingCallsReachableStatus: VerificationStatus,
+    val canSafelyUseLteOnly: Boolean,
+    val recommendedModeId: NetworkModeId,
     val imsRegistered: Boolean?,
     val isCallRiskyOnLteOnly: Boolean,
     val carrierNameEn: String,
     val carrierNameAr: String,
     val explanationEn: String,
     val explanationAr: String,
+    val dataDuringCallEn: String,
+    val dataDuringCallAr: String,
     val recommendationEn: String,
     val recommendationAr: String
 )
@@ -137,7 +145,9 @@ data class OemCompatibilityProfile(
 
 data class DeviceSnapshot(
     val hasTelephonyHardware: Boolean = true,
+    val isVoiceCapable: Boolean = true,
     val hasPhoneStatePermission: Boolean = false,
+    val simReady: Boolean? = null,
     val sims: List<SimSlotInfo> = emptyList(),
     val defaultDataSubId: Int? = null,
     val defaultVoiceSubId: Int? = null,
@@ -149,6 +159,7 @@ data class DeviceSnapshot(
     val mnc: String? = null,
     val imsRegistered: Boolean? = null,
     val volTeConfigSupported: Boolean? = null,
+    val carrierVolTeConfigEnabled: Boolean? = null,
     val currentNetworkLabel: String = "",
     val radioInfoResolvable: Boolean = false,
     val manufacturer: String = "",

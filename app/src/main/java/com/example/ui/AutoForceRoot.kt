@@ -103,6 +103,7 @@ fun AutoForceRoot(
         CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
             if (state.pendingVoLteConfirmMode != null) {
                 VoLteSafetyDialog(
+                    voLte = state.voLteSafety,
                     strings = strings,
                     onContinue = { viewModel.confirmPendingVoLteLaunch(context) },
                     onChooseSafeMode = { viewModel.pickSafeModeInstead(context) },
@@ -185,6 +186,7 @@ fun AutoForceRoot(
                                         state = state,
                                         strings = strings,
                                         onSet4gOnlyClick = { viewModel.onModeActionClicked(context, NetworkModeId.LTE_ONLY) },
+                                        onOpenSafeMode = { viewModel.openRecommendedSafeMode(context) },
                                         onSelectSim = { viewModel.selectSimSlot(it) },
                                         onOpenPhoneInfo = { viewModel.openPhoneInfoDirect(context) },
                                         onOpenMobileSettings = { viewModel.openMobileNetworkSettingsOnly(context) },

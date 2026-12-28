@@ -58,6 +58,7 @@ import com.example.domain.model.LaunchOutcomeType
 import com.example.domain.model.VerificationStatus
 import com.example.ui.MainUiState
 import com.example.ui.components.AppCard
+import com.example.ui.components.CallProtectionCard
 import com.example.ui.components.Set4gOnlyHeroButton
 import com.example.ui.components.SimSelectorCard
 import com.example.ui.components.StatusBadge
@@ -71,6 +72,7 @@ fun DashboardScreen(
     state: MainUiState,
     strings: AppStrings,
     onSet4gOnlyClick: () -> Unit,
+    onOpenSafeMode: () -> Unit,
     onSelectSim: (Int) -> Unit,
     onOpenPhoneInfo: () -> Unit,
     onOpenMobileSettings: () -> Unit,
@@ -396,6 +398,18 @@ fun DashboardScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // Incoming Call Protection Card (3-Factor Phone / SIM / Carrier VoLTE check)
+            if (voLte != null) {
+                item {
+                    CallProtectionCard(
+                        voLte = voLte,
+                        strings = strings,
+                        onOpenSafeMode = onOpenSafeMode,
+                        onOpenVoLteSettings = onOpenVoLteSettings
+                    )
                 }
             }
 
