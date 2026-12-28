@@ -1,0 +1,6 @@
+{
+  "name": "4G LTE Only Pro",
+  "description": "Fast, safe access to 4G LTE ONLY and preferred mobile network mode settings with dual-SIM selection, OEM compatibility, and VoLTE call safety.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
